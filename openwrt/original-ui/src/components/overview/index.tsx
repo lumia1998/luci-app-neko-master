@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef, useTransition } from "react";
 import { useTranslations } from "next-intl";
+import type { DashboardNavigate } from "@/lib/types/dashboard";
 import { useQueryClient } from "@tanstack/react-query";
 import { TopDomainsSimple } from "./top-domains-simple";
 import { TopProxiesSimple } from "./top-proxies-simple";
@@ -32,7 +33,7 @@ interface OverviewTabProps {
   timePreset: TimePreset;
   activeBackendId?: number;
   autoRefresh?: boolean;
-  onNavigate?: (tab: string) => void;
+  onNavigate?: DashboardNavigate;
   backendStatus?: "healthy" | "unhealthy" | "unknown";
   isLoading?: boolean;
 }
@@ -320,7 +321,7 @@ export function OverviewTab({
           proxies={proxies}
           sortBy={proxySort}
           onSortChange={setProxySort}
-          onViewAll={() => onNavigate?.("proxies")}
+          onViewAll={() => onNavigate?.("analysis", "proxies")}
           isLoading={isLoading}
         />
         
@@ -329,7 +330,6 @@ export function OverviewTab({
           countries={countries}
           sortBy={countrySort}
           onSortChange={setCountrySort}
-          onViewAll={() => onNavigate?.("countries")}
           isLoading={isLoading}
         />
       </div>

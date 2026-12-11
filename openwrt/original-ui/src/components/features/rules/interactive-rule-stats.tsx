@@ -1,14 +1,14 @@
 "use client";
 
-import { useState, useCallback, useMemo, useEffect, useRef, startTransition } from "react";
-import { BarChart3, Link2, Waypoints } from "lucide-react";
+import { useState, useCallback, useMemo, useEffect } from "react";
+import { Link2, Waypoints } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip } from "recharts";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Cell as BarCell, LabelList } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
+import { DomainTrafficChart } from "@/components/features/traffic/domain-traffic-chart";
+import { TrafficDetailTabs } from "@/components/features/traffic/traffic-detail-tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatBytes, formatNumber } from "@/lib/utils";
 import { cn } from "@/lib/utils";
@@ -20,15 +20,9 @@ import {
   getRuleIPsQueryKey,
 } from "@/lib/stats-query-keys";
 import { useRules, useGatewayRules, useRuleDomains, useRuleIPs } from "@/hooks/api/use-rules";
-import {
-  DomainStatsTable,
-  IPStatsTable,
-} from "@/components/features/stats/table";
-import { Favicon } from "@/components/common/favicon";
 import { useIsWindows } from "@/lib/hooks/use-is-windows";
-import type { PageSize } from "@/lib/stats-utils";
 import { UnifiedRuleChainFlow } from "@/components/features/rules/rule-chain-flow";
-import { InsightChartSkeleton, InsightDetailSectionSkeleton, InsightThreePanelSkeleton } from "@/components/ui/insight-skeleton";
+import { InsightDetailSectionSkeleton, InsightThreePanelSkeleton } from "@/components/ui/insight-skeleton";
 import type { RuleStats, StatsSummary } from "@neko-master/shared";
 
 interface InteractiveRuleStatsProps {
@@ -40,11 +34,6 @@ interface InteractiveRuleStatsProps {
 }
 
 const COLORS = [
-  "#3B82F6", "#8B5CF6", "#06B6D4", "#10B981", "#F59E0B",
-  "#EF4444", "#EC4899", "#6366F1", "#14B8A6", "#F97316",
-];
-
-const CHART_COLORS = [
   "#3B82F6", "#8B5CF6", "#06B6D4", "#10B981", "#F59E0B",
   "#EF4444", "#EC4899", "#6366F1", "#14B8A6", "#F97316",
 ];
@@ -64,56 +53,6 @@ interface RuleChartItem {
   hasTraffic: boolean;
 }
 
-interface RuleDomainChartItem {
-  name: string;
-  fullDomain: string;
-  total: number;
-  download: number;
-  upload: number;
-  connections: number;
-  color: string;
-}
-
-// Custom label renderer for bar chart
-function renderCustomBarLabel(props: any) {
-  const { x, y, width, value, height } = props;
-  return (
-    <text
-      x={x + width + 6}
-      y={y + height / 2}
-      fill="currentColor"
-      fontSize={11}
-      dominantBaseline="central"
-      textAnchor="start"
-      style={{ fontVariantNumeric: "tabular-nums" }}
-    >
-      {formatBytes(value, 0)}
-    </text>
-  );
-}
-
-// Hook to detect container width for responsive chart items
-function useContainerWidth(ref: React.RefObject<HTMLElement | null>) {
-  const [width, setWidth] = useState(0);
-  
-  useEffect(() => {
-    if (!ref.current) return;
-    
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        setWidth(entry.contentRect.width);
-      }
-    });
-    
-    observer.observe(ref.current);
-    setWidth(ref.current.getBoundingClientRect().width);
-    
-    return () => observer.disconnect();
-  }, [ref]);
-  
-  return width;
-}
-
 export function InteractiveRuleStats({
   data,
   activeBackendId,
@@ -122,8 +61,6 @@ export function InteractiveRuleStats({
   autoRefresh = true,
 }: InteractiveRuleStatsProps) {
   const t = useTranslations("rules");
-  const domainsT = useTranslations("domains");
-  const ipsT = useTranslations("ips");
   const backendT = useTranslations("dashboard");
   const queryClient = useQueryClient();
   const stableTimeRange = useStableTimeRange(timeRange, { roundToMinute: true });
@@ -140,31 +77,12 @@ export function InteractiveRuleStats({
   const listLoading = !data && listQueryLoading && !listData;
   
   const [selectedRule, setSelectedRule] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState("domains");
-  const [detailPageSize, setDetailPageSize] = useState<PageSize>(10);
-  const [showDomainBarLabels, setShowDomainBarLabels] = useState(true);
   
-  // Ref for TOP DOMAINS card to detect container width
-  const topDomainsCardRef = useRef<HTMLDivElement>(null);
-  const topDomainsWidth = useContainerWidth(topDomainsCardRef);
-  const topDomainsItemCount = topDomainsWidth >= 500 ? 15 : 10;
-
   // Fetch Gateway rules to find zero-traffic rules.
   const { data: gatewayRules = null } = useGatewayRules({
     activeBackendId,
     enabled: !!activeBackendId,
   });
-
-  useEffect(() => {
-    const media = window.matchMedia("(min-width: 640px)");
-    const update = () => setShowDomainBarLabels(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-
-  // Fetch Gateway rules to find zero-traffic rules.
-  // Ruleset metadata changes infrequently, so load on mount/backend switch only.
 
   const chartData = useMemo<RuleChartItem[]>(() => {
     if (!rulesData) return [];
@@ -313,24 +231,6 @@ export function InteractiveRuleStats({
   }, [chartData, selectedRule]);
 
   // Chart data
-  const domainChartData = useMemo<RuleDomainChartItem[]>(() => {
-    if (!ruleDomains?.length) return [];
-    // Show more items in wide container (single column layout)
-    const itemCount = topDomainsWidth >= 500 ? 15 : 10;
-    const maxNameLength = topDomainsWidth >= 500 ? 35 : 15;
-    return ruleDomains
-      .slice(0, itemCount)
-      .map((domain, index) => ({
-        name: domain.domain.length > maxNameLength ? domain.domain.slice(0, maxNameLength - 3) + "..." : domain.domain,
-        fullDomain: domain.domain,
-        total: domain.totalDownload + domain.totalUpload,
-        download: domain.totalDownload,
-        upload: domain.totalUpload,
-        connections: domain.totalConnections,
-        color: CHART_COLORS[index % CHART_COLORS.length],
-      }));
-  }, [ruleDomains, topDomainsWidth]);
-
   const isBackendUnavailable = backendStatus === "unhealthy";
   const emptyHint = isBackendUnavailable
     ? backendT("backendUnavailableHint")
@@ -613,119 +513,18 @@ export function InteractiveRuleStats({
           </CardContent>
         </Card>
 
-        {/* Right: Top Domains Chart - Full width on single column, adapts to container */}
-        <Card className="min-w-0 md:col-span-2 xl:col-span-5 @container h-full" ref={topDomainsCardRef}>
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-                <BarChart3 className="h-4 w-4" />
-                {t("topDomains")}
-              </CardTitle>
-              {selectedRuleData && (
-                <span className={cn("text-xs text-muted-foreground", isWindows && "emoji-flag-font")}>
-                  {selectedRuleData.name}
-                </span>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <InsightChartSkeleton />
-            ) : domainChartData.length === 0 ? (
-              <div className="h-[280px] rounded-xl border border-dashed border-border/60 bg-card/30 px-4 py-5 flex flex-col items-center justify-center text-center">
-                <BarChart3 className="h-5 w-5 text-muted-foreground/70 mb-2" />
-                <p className="text-sm font-medium text-muted-foreground">{domainsT("noData")}</p>
-                <p className="text-xs text-muted-foreground/80 mt-1 max-w-xs">{emptyHint}</p>
-              </div>
-            ) : (
-              <div className="h-[280px] @min-[500px]:h-[360px] w-full min-w-0 overflow-hidden sm:overflow-visible">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={domainChartData}
-                    layout="vertical"
-                    margin={{ top: 5, right: showDomainBarLabels ? 60 : 10, left: 0, bottom: 5 }}
-                  >
-                    <CartesianGrid 
-                      strokeDasharray="3 3" 
-                      stroke="#888888" 
-                      opacity={0.2} 
-                      horizontal={false} 
-                    />
-                    <XAxis
-                      type="number"
-                      tickFormatter={(value) => formatBytes(value, 0)}
-                      tick={{ fill: "#888888", fontSize: 10 }}
-                      tickLine={false}
-                      axisLine={false}
-                    />
-                    <YAxis
-                      type="category"
-                      dataKey="name"
-                      width={120}
-                      tick={{ fontSize: 10, fill: "currentColor" }}
-                      tickLine={false}
-                      axisLine={false}
-                    />
-                    <RechartsTooltip 
-                      content={({ active, payload }) => {
-                        if (active && payload && payload.length) {
-                          const item = payload[0].payload;
-                          return (
-                            <div className="bg-background border border-border p-3 rounded-lg shadow-lg min-w-[200px] max-w-[90vw] sm:min-w-[280px]">
-                              <div className="flex items-center gap-2 mb-3">
-                                <Favicon domain={item.fullDomain} size="sm" />
-                                <span className="font-medium text-sm text-foreground truncate max-w-[200px]">
-                                  {item.fullDomain}
-                                </span>
-                              </div>
-                              <div className="space-y-2 text-xs">
-                                <div className="flex justify-between items-center">
-                                  <span className="text-muted-foreground">Total Traffic</span>
-                                  <span className="font-semibold text-foreground">{formatBytes(item.total)}</span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-blue-500">Download</span>
-                                  <span className="text-foreground">{formatBytes(item.download)}</span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-purple-500">Upload</span>
-                                  <span className="text-foreground">{formatBytes(item.upload)}</span>
-                                </div>
-                                <div className="flex justify-between items-center pt-1 border-t border-border/50">
-                                  <span className="text-emerald-500">Connections</span>
-                                  <span className="text-foreground">{formatNumber(item.connections)}</span>
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        }
-                        return null;
-                      }}
-                      cursor={{ fill: "rgba(128, 128, 128, 0.1)" }} 
-                    />
-                    <Bar
-                      dataKey="total"
-                      radius={[0, 4, 4, 0]}
-                      maxBarSize={24}
-                      isAnimationActive={false}
-                    >
-                      {domainChartData.map((entry, index) => (
-                        <BarCell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    {showDomainBarLabels && (
-                      <LabelList
-                        dataKey="total"
-                        position="right"
-                        content={renderCustomBarLabel}
-                      />
-                    )}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-            )}
-          </CardContent>
-        </Card>
+        <DomainTrafficChart
+          domains={ruleDomains}
+          loading={loading}
+          emptyHint={emptyHint}
+          expandOnWide
+          showAxis
+          selection={selectedRuleData && (
+            <span className={cn("truncate text-xs text-muted-foreground", isWindows && "emoji-flag-font")} title={selectedRuleData.name}>
+              {selectedRuleData.name}
+            </span>
+          )}
+        />
       </div>
 
       {/* Unified Chain Flow Visualization - shows all rules, highlights selected */}
@@ -737,47 +536,15 @@ export function InteractiveRuleStats({
         visibleRuleNames={visibleRuleNames}
       />
 
-      {/* Bottom Section: Domain List & IP Addresses with pagination */}
       {selectedRule ? (
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          {/* Simplified Tabs - no icons, no counts, like Domains page */}
-          <TabsList className="glass">
-            <TabsTrigger value="domains">
-              {domainsT("domainList")}
-            </TabsTrigger>
-            <TabsTrigger value="ips">
-              {ipsT("ipList")}
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="domains" className="mt-4">
-            <DomainStatsTable
-              domains={ruleDomains}
-              loading={loading}
-              pageSize={detailPageSize}
-              onPageSizeChange={setDetailPageSize}
-              activeBackendId={activeBackendId}
-              timeRange={timeRange}
-              richExpand
-              ruleName={selectedRule}
-              contextKey={selectedRule}
-            />
-          </TabsContent>
-
-          <TabsContent value="ips" className="mt-4">
-            <IPStatsTable
-              ips={ruleIPs}
-              loading={loading}
-              pageSize={detailPageSize}
-              onPageSizeChange={setDetailPageSize}
-              activeBackendId={activeBackendId}
-              timeRange={timeRange}
-              richExpand
-              ruleName={selectedRule}
-              contextKey={selectedRule}
-            />
-          </TabsContent>
-        </Tabs>
+        <TrafficDetailTabs
+          domains={ruleDomains}
+          ips={ruleIPs}
+          loading={loading}
+          activeBackendId={activeBackendId}
+          timeRange={timeRange}
+          ruleName={selectedRule}
+        />
       ) : (
         <InsightDetailSectionSkeleton />
       )}

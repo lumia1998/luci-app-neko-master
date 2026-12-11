@@ -6,7 +6,6 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { cn, formatBytes, formatNumber } from "@/lib/utils";
 import { useIsWindows } from "@/lib/hooks/use-is-windows";
-import { useResponsiveItemCount } from "@/lib/hooks/use-responsive-item-count";
 import type { ProxyStats } from "@neko-master/shared";
 
 interface TopProxiesSimpleProps {
@@ -36,7 +35,7 @@ export const TopProxiesSimple = React.memo(
   }: TopProxiesSimpleProps) {
     const t = useTranslations("topProxies");
     const isWindows = useIsWindows();
-    const itemCount = useResponsiveItemCount();
+    const itemCount = 5;
 
     const sortedProxies = useMemo(() => {
       if (!proxies?.length) return [];

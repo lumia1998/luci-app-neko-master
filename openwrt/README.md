@@ -1,6 +1,6 @@
 # Neko Lite 0.5
 
-Neko Lite 是面向 OpenWrt 的轻量流量面板。一个 Go 进程采集本机 Mihomo / OpenClash。独立面板默认使用简体中文，复用上游 Neko Master 的概览、规则、域名、地区、代理、设备和健康页面组件。规则页包含流量环图、规则联动热门域名、链路流向和关联域名／IP 明细。域名页包含 Top 10／20／50／100 图表、搜索、排序和展开详情。
+Neko Lite 是面向 OpenWrt 的轻量流量面板。一个 Go 进程采集本机 Mihomo / OpenClash。独立面板默认使用简体中文，复用上游 Neko Master 的概览、流量分析、域名／IP 和健康页面。地区统计可在概览的榜单查看。流量分析可按规则、代理或设备切换，提供流量环图、热门域名和关联域名／IP 明细。按规则分析还包含策略链路图。域名／IP 页包含 Top 10／20／50／100 图表、搜索、排序和展开详情。
 
 ## 安装或升级
 
@@ -14,7 +14,7 @@ opkg print-architecture
 把对应架构的 IPK 上传到路由器 `/tmp` 并安装。例如固件报告的架构为 `aarch64_generic` 时：
 
 ```sh
-opkg install /tmp/luci-app-neko-lite_0.5.1-r2_aarch64_generic.ipk
+opkg install /tmp/luci-app-neko-lite_0.5.1-r3_aarch64_generic.ipk
 ```
 
 - 打开 **服务 → Neko Lite → 采集设置**。首次安装时，填写本机 Mihomo 控制端口与密钥，启用采集并保存应用。程序从 `127.0.0.1` 读取 Mihomo API。

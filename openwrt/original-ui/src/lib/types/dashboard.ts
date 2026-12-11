@@ -15,9 +15,9 @@ export type BackendStatus = "healthy" | "unhealthy" | "unknown";
 export type TabId =
   | "overview"
   | "domains"
-  | "countries"
-  | "devices"
-  | "proxies"
-  | "rules"
-  | "network"
+  | "analysis"
   | "health";
+
+export const trafficDimensions = ["rules", "proxies", "devices"] as const;
+export type TrafficDimension = (typeof trafficDimensions)[number];
+export type DashboardNavigate = (tab: TabId, dimension?: TrafficDimension) => void;

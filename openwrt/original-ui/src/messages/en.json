@@ -4,9 +4,9 @@
     "description": "Modern traffic analytics for edge gateways"
   },
   "nav": {
+    "analysis": "Traffic Analysis",
     "overview": "Overview",
-    "domains": "Domains",
-    "countries": "Regions",
+    "domains": "Domains / IPs",
     "devices": "Devices",
     "proxies": "Proxies",
     "rules": "Rules",
@@ -14,6 +14,13 @@
     "health": "Health",
     "settings": "Settings",
     "showcaseMode": "Showcase Mode"
+  },
+  "analysis": {
+    "dimensions": "Analysis dimension",
+    "rules": "By Rule",
+    "proxies": "By Proxy",
+    "devices": "By Device",
+    "details": "Traffic details"
   },
   "header": {
     "title": "Neko Master",

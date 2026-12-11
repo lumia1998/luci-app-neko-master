@@ -1,11 +1,10 @@
 // Neko Master's desktop and mobile Navigation presentation, adapted to the router's single data source.
 import { useTranslations } from 'use-intl';
-import { LayoutDashboard, Globe, MapPin, Server, Route, Settings, Info, Smartphone, HeartPulse } from 'lucide-react';
+import { LayoutDashboard, Globe, ChartNoAxesCombined, Settings, Info, HeartPulse } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export const tabs = [
-  ['overview', LayoutDashboard], ['rules', Route], ['domains', Globe], ['countries', MapPin],
-  ['proxies', Server], ['devices', Smartphone], ['health', HeartPulse],
+  ['overview', LayoutDashboard], ['analysis', ChartNoAxesCombined], ['domains', Globe], ['health', HeartPulse],
 ];
 
 export function RouterNavigation({ active, onNavigate, ready, settingsURL }) {
@@ -48,11 +47,11 @@ export function RouterNavigation({ active, onNavigate, ready, settingsURL }) {
       <div className="h-16 overflow-x-auto overscroll-x-contain [scrollbar-width:none]">
         <div className="flex items-center h-full min-w-full px-1">
           {tabs.map(([id, Icon]) => <button key={id} onClick={() => onNavigate(id)} aria-current={active === id ? 'page' : undefined}
-            className={cn('min-w-[20%] shrink-0 flex flex-col items-center justify-center gap-1 px-2 py-2 rounded-lg',
+            className={cn('min-w-0 flex-1 flex flex-col items-center justify-center gap-1 px-1 py-2 rounded-lg',
               active === id ? 'text-primary' : 'text-muted-foreground')}>
-            <Icon className="size-5" /><span className="text-[10px]">{nav(id)}</span>
+            <Icon className="size-5" /><span className="text-center text-[10px] leading-tight">{nav(id)}</span>
           </button>)}
-          <a href={settingsURL} target="_blank" rel="noopener" className="min-w-[20%] shrink-0 flex flex-col items-center gap-1 text-muted-foreground">
+          <a href={settingsURL} target="_blank" rel="noopener" className="min-w-0 flex-1 flex flex-col items-center gap-1 text-muted-foreground">
             <Settings className="size-5" /><span className="text-[10px]">{nav('settings')}</span>
           </a>
         </div>

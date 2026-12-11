@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useCallback, useMemo, useEffect, useRef } from "react";
-import { BarChart3, Link2, Waypoints } from "lucide-react";
+import { useState, useCallback, useMemo, useEffect } from "react";
+import { Link2, Waypoints } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, BarChart, Bar, XAxis, YAxis, Cell as BarCell, LabelList } from "recharts";
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DomainTrafficChart } from "@/components/features/traffic/domain-traffic-chart";
+import { TrafficDetailTabs } from "@/components/features/traffic/traffic-detail-tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { CountryFlag, extractCountryCodeFromText, stripLeadingFlagEmoji } from "@/components/features/countries/country-flag";
 import { formatBytes, formatNumber } from "@/lib/utils";
@@ -20,10 +21,8 @@ import {
   getProxyIPsQueryKey,
 } from "@/lib/stats-query-keys";
 import { useProxies, useProxyDomains, useProxyIPs } from "@/hooks/api/use-proxies";
-import { Favicon } from "@/components/common";
-import { DomainStatsTable, IPStatsTable } from "@/components/features/stats/table";
-import { InsightChartSkeleton, InsightThreePanelSkeleton } from "@/components/ui/insight-skeleton";
-import { COLORS, type PageSize } from "@/lib/stats-utils";
+import { InsightThreePanelSkeleton } from "@/components/ui/insight-skeleton";
+import { COLORS } from "@/lib/stats-utils";
 import type { ProxyStats, StatsSummary } from "@neko-master/shared";
 
 interface InteractiveProxyStatsProps {
@@ -60,37 +59,6 @@ function getProxyCountryCode(name: string): string {
   return extractCountryCodeFromText(cleaned) ?? "UNKNOWN";
 }
 
-function renderCustomBarLabel(props: any) {
-  const { x, y, width, value, height } = props;
-  return (
-    <text x={x + width + 6} y={y + height / 2} fill="currentColor" fontSize={11} dominantBaseline="central" textAnchor="start" style={{ fontVariantNumeric: "tabular-nums" }}>
-      {formatBytes(value, 0)}
-    </text>
-  );
-}
-
-// Hook to detect container width for responsive chart items
-function useContainerWidth(ref: React.RefObject<HTMLElement | null>) {
-  const [width, setWidth] = useState(0);
-  
-  useEffect(() => {
-    if (!ref.current) return;
-    
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        setWidth(entry.contentRect.width);
-      }
-    });
-    
-    observer.observe(ref.current);
-    setWidth(ref.current.getBoundingClientRect().width);
-    
-    return () => observer.disconnect();
-  }, [ref]);
-  
-  return width;
-}
-
 export function InteractiveProxyStats({
   data,
   activeBackendId,
@@ -99,7 +67,6 @@ export function InteractiveProxyStats({
   autoRefresh = true,
 }: InteractiveProxyStatsProps) {
   const t = useTranslations("proxies");
-  const domainsT = useTranslations("domains");
   const backendT = useTranslations("dashboard");
   const queryClient = useQueryClient();
   const stableTimeRange = useStableTimeRange(timeRange, { roundToMinute: true });
@@ -117,22 +84,7 @@ export function InteractiveProxyStats({
   const listLoading = !data && listQueryLoading && !listData;
   
   const [selectedProxy, setSelectedProxy] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState("domains");
-  const [detailPageSize, setDetailPageSize] = useState<PageSize>(10);
-  const [showDomainBarLabels, setShowDomainBarLabels] = useState(true);
   
-  // Ref for TOP DOMAINS card to detect container width
-  const topDomainsCardRef = useRef<HTMLDivElement>(null);
-  const topDomainsWidth = useContainerWidth(topDomainsCardRef);
-
-  useEffect(() => {
-    const media = window.matchMedia("(min-width: 640px)");
-    const update = () => setShowDomainBarLabels(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-
   const chartData = useMemo(() => {
     if (!proxyData) return [];
     return proxyData.map((proxy, index) => ({
@@ -218,24 +170,6 @@ export function InteractiveProxyStats({
   }, [selectedProxy]);
 
   const selectedProxyData = useMemo(() => chartData.find(d => d.rawName === selectedProxy), [chartData, selectedProxy]);
-
-  const domainChartData = useMemo(() => {
-    // Show more items in wide container (single column layout)
-    const itemCount = topDomainsWidth >= 500 ? 15 : 10;
-    const maxNameLength = topDomainsWidth >= 500 ? 35 : 25;
-    return [...proxyDomains]
-      .sort((a, b) => (b.totalDownload + b.totalUpload) - (a.totalDownload + a.totalUpload))
-      .slice(0, itemCount)
-      .map((d, i) => ({
-        name: d.domain.length > maxNameLength ? d.domain.slice(0, maxNameLength - 3) + "..." : d.domain,
-        fullName: d.domain,
-        total: d.totalDownload + d.totalUpload,
-        download: d.totalDownload,
-        upload: d.totalUpload,
-        connections: d.totalConnections,
-        color: COLORS[i % COLORS.length],
-      }));
-  }, [proxyDomains, topDomainsWidth]);
 
   const isBackendUnavailable = backendStatus === "unhealthy";
   const emptyHint = isBackendUnavailable
@@ -364,88 +298,29 @@ export function InteractiveProxyStats({
           </CardContent>
         </Card>
 
-        {/* Top Domains Chart */}
-        <Card className="min-w-0 md:col-span-2 xl:col-span-5" ref={topDomainsCardRef}>
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2"><BarChart3 className="h-4 w-4" />{domainsT("title")}</CardTitle>
-              {selectedProxyData && (
-                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <CountryFlag country={selectedProxyData.countryCode} className="h-3.5 w-5" />
-                  <span>{selectedProxyData.name}</span>
-                </span>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent className="pt-0">
-            {loading ? (<InsightChartSkeleton />
-            ) : domainChartData.length === 0 ? (
-              <div className="h-[280px] rounded-xl border border-dashed border-border/60 bg-card/30 px-4 py-5 flex flex-col items-center justify-center text-center">
-                <BarChart3 className="h-5 w-5 text-muted-foreground/70 mb-2" />
-                <p className="text-sm font-medium text-muted-foreground">{domainsT("noData")}</p>
-                <p className="text-xs text-muted-foreground/80 mt-1 max-w-xs">{emptyHint}</p>
-              </div>
-            ) : (
-              <div className="h-[280px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={domainChartData} layout="vertical" margin={{ left: 0, right: showDomainBarLabels ? 70 : 10, top: 5, bottom: 5 }}>
-                    <XAxis type="number" hide />
-                    <YAxis type="category" dataKey="name" width={120} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
-                    <RechartsTooltip content={({ active, payload }) => {
-                      if (active && payload && payload.length) {
-                        const item = payload[0].payload;
-                        return (<div className="bg-background border border-border p-3 rounded-lg shadow-lg min-w-[160px]"><div className="flex items-center gap-2 mb-2 pb-2 border-b border-border/50"><Favicon domain={item.fullName} size="sm" /><span className="font-medium text-sm truncate max-w-[180px]" title={item.fullName}>{item.fullName}</span></div><div className="space-y-2 text-xs"><div className="flex justify-between items-center"><span className="text-muted-foreground">Total</span><span className="font-semibold">{formatBytes(item.total)}</span></div><div className="flex justify-between items-center"><span className="text-blue-500">Download</span><span>{formatBytes(item.download)}</span></div><div className="flex justify-between items-center"><span className="text-purple-500">Upload</span><span>{formatBytes(item.upload)}</span></div><div className="flex justify-between items-center pt-1 border-t border-border/50"><span className="text-emerald-500">Connections</span><span>{formatNumber(item.connections)}</span></div></div></div>);
-                      }
-                      return null;
-                    }} cursor={{ fill: "rgba(128, 128, 128, 0.1)" }} />
-                    <Bar dataKey="total" radius={[0, 4, 4, 0]} maxBarSize={24} isAnimationActive={false}>
-                      {domainChartData.map((entry, index) => (<BarCell key={`cell-${index}`} fill={entry.color} />))}
-                      {showDomainBarLabels && (<LabelList dataKey="total" position="right" content={renderCustomBarLabel} />)}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <DomainTrafficChart
+          domains={proxyDomains}
+          loading={loading}
+          emptyHint={emptyHint}
+          expandOnWide
+          selection={selectedProxyData && (
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground" title={selectedProxyData.name}>
+              <CountryFlag country={selectedProxyData.countryCode} className="h-3.5 w-5 shrink-0" />
+              <span className="truncate">{selectedProxyData.name}</span>
+            </span>
+          )}
+        />
       </div>
 
-      {/* Bottom: Tabs with shared table components */}
       {selectedProxy && (
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="glass">
-            <TabsTrigger value="domains">{domainsT("domainList")}</TabsTrigger>
-            <TabsTrigger value="ips">IP Addresses</TabsTrigger>
-          </TabsList>
-          <TabsContent value="domains" className="mt-4">
-            <DomainStatsTable
-              domains={proxyDomains}
-              loading={loading}
-              pageSize={detailPageSize}
-              onPageSizeChange={setDetailPageSize}
-              activeBackendId={activeBackendId}
-              timeRange={timeRange}
-              sourceChain={selectedProxy}
-              richExpand
-              showProxyColumn={false}
-              showProxyTrafficInExpand={false}
-            />
-          </TabsContent>
-          <TabsContent value="ips" className="mt-4">
-            <IPStatsTable
-              ips={proxyIPs}
-              loading={loading}
-              pageSize={detailPageSize}
-              onPageSizeChange={setDetailPageSize}
-              activeBackendId={activeBackendId}
-              timeRange={timeRange}
-              sourceChain={selectedProxy}
-              richExpand
-              showProxyColumn={false}
-              showProxyTrafficInExpand={false}
-            />
-          </TabsContent>
-        </Tabs>
+        <TrafficDetailTabs
+          domains={proxyDomains}
+          ips={proxyIPs}
+          loading={loading}
+          activeBackendId={activeBackendId}
+          timeRange={timeRange}
+          sourceChain={selectedProxy}
+        />
       )}
     </div>
   );

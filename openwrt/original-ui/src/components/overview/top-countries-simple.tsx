@@ -1,12 +1,11 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { Globe, ArrowRight, BarChart3, Link2 } from "lucide-react";
+import { Globe, BarChart3, Link2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { CountryFlag } from "@/components/features/countries/country-flag";
 import { formatBytes, formatNumber, cn } from "@/lib/utils";
-import { useResponsiveItemCount } from "@/lib/hooks/use-responsive-item-count";
 import { useCountryName } from "@/lib/i18n-country";
 import type { CountryStats } from "@neko-master/shared";
 
@@ -14,7 +13,6 @@ interface TopCountriesSimpleProps {
   countries: CountryStats[];
   sortBy: "traffic" | "connections";
   onSortChange: (mode: "traffic" | "connections") => void;
-  onViewAll?: () => void;
   isLoading?: boolean;
 }
 
@@ -22,12 +20,11 @@ export const TopCountriesSimple = React.memo(function TopCountriesSimple({
   countries,
   sortBy,
   onSortChange,
-  onViewAll,
   isLoading,
 }: TopCountriesSimpleProps) {
   const t = useTranslations("topCountries");
   const countryName = useCountryName();
-  const itemCount = useResponsiveItemCount();
+  const itemCount = 5;
 
   const sortedCountries = useMemo(() => {
     if (!countries?.length) return [];
@@ -202,18 +199,6 @@ export const TopCountriesSimple = React.memo(function TopCountriesSimple({
         )}
       </div>
 
-      {/* Footer */}
-      <div className="pt-2 border-t border-border/30">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="w-full h-9 text-xs"
-          onClick={onViewAll}
-          disabled={!hasData}>
-          {t("viewAll")}
-          <ArrowRight className="w-3 h-3 ml-1" />
-        </Button>
-      </div>
     </div>
   );
 }, (prev, next) => {

@@ -6,25 +6,21 @@ import {
   keepPreviousData,
   useQuery,
 } from "@tanstack/react-query";
-import { BarChart3, Link2 } from "lucide-react";
 import { StatsCards, TopDomainsChart } from "@/components/features/stats";
 import { OverviewTab } from "@/components/overview";
 import { InteractiveProxyStats } from "@/components/features/proxies";
 import { InteractiveDeviceStats } from "@/components/features/devices";
 import { InteractiveRuleStats } from "@/components/features/rules";
 import { HealthContent } from "@/components/features/health";
-import { WorldTrafficMap, CountryTrafficList } from "@/components/features/countries";
 import { DomainsTable, IPsTable } from "@/components/features/stats/table";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { InsightThreePanelSkeleton } from "@/components/ui/insight-skeleton";
 import { api, type TimeRange } from "@/lib/api";
 import { getDevicesQueryKey } from "@/lib/stats-query-keys";
 import { useStableTimeRange } from "@/lib/hooks/use-stable-time-range";
 import { useTransferRate } from "@/lib/transfer-rate";
-import { cn } from "@/lib/utils";
-import type { BackendStatus, TabId, TimePreset } from "@/lib/types/dashboard";
+import { trafficDimensions, type BackendStatus, type DashboardNavigate, type TabId, type TimePreset, type TrafficDimension } from "@/lib/types/dashboard";
 import type {
   StatsSummary,
   CountryStats,
@@ -38,6 +34,8 @@ type LiveRate = { download: number | null; upload: number | null };
 interface ContentProps {
   liveRate?: LiveRate;
   activeTab: TabId;
+  trafficDimension: TrafficDimension;
+  onTrafficDimensionChange: (dimension: TrafficDimension) => void;
   data: StatsSummary | null;
   countryData: CountryStats[];
   error: string | null;
@@ -46,7 +44,7 @@ interface ContentProps {
   autoRefresh: boolean;
   activeBackendId?: number;
   backendStatus: BackendStatus;
-  onNavigate?: (tab: string) => void;
+  onNavigate?: DashboardNavigate;
   isLoading?: boolean;
   isTransitioning?: boolean;
 }
@@ -73,7 +71,7 @@ const OverviewContent = memo(function OverviewContent({
   timePreset: TimePreset;
   autoRefresh: boolean;
   activeBackendId?: number;
-  onNavigate?: (tab: string) => void;
+  onNavigate?: DashboardNavigate;
   backendStatus: BackendStatus;
   isLoading?: boolean;
 }) {
@@ -155,66 +153,6 @@ const DomainsContent = memo(function DomainsContent({
           />
         </TabsContent>
       </Tabs>
-    </div>
-  );
-});
-
-// Countries Content Component
-const CountriesContent = memo(function CountriesContent({
-  countryData,
-}: {
-  countryData: CountryStats[];
-}) {
-  const t = useTranslations("countries");
-  const [sortBy, setSortBy] = useState<"traffic" | "connections">("traffic");
-
-  return (
-    <div className="space-y-6">
-      <WorldTrafficMap data={countryData} />
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between gap-3">
-            <CardTitle className="text-lg font-semibold">
-              {t("details")}
-            </CardTitle>
-            <div className="flex items-center gap-0.5 bg-muted/50 rounded-lg p-0.5">
-              <Button
-                variant="ghost"
-                size="icon"
-                className={cn(
-                  "h-7 w-7 rounded-md transition-all",
-                  sortBy === "traffic"
-                    ? "bg-background shadow-sm text-primary"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-                onClick={() => setSortBy("traffic")}
-                title={t("sortByTraffic")}
-                aria-label={t("sortByTraffic")}
-              >
-                <BarChart3 className="w-4 h-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className={cn(
-                  "h-7 w-7 rounded-md transition-all",
-                  sortBy === "connections"
-                    ? "bg-background shadow-sm text-primary"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-                onClick={() => setSortBy("connections")}
-                title={t("sortByConnections")}
-                aria-label={t("sortByConnections")}
-              >
-                <Link2 className="w-4 h-4" />
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <CountryTrafficList data={countryData} sortBy={sortBy} />
-        </CardContent>
-      </Card>
     </div>
   );
 });
@@ -319,22 +257,58 @@ const DevicesContent = memo(function DevicesContent({
   );
 });
 
-// Network Content Component
-const NetworkContent = memo(function NetworkContent() {
-  const t = useTranslations("network");
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const _typeCheck: TabId = "overview"; // Ensure TabId type is imported
+interface TrafficAnalysisContentProps {
+  dimension: TrafficDimension;
+  onDimensionChange: (dimension: TrafficDimension) => void;
+  data: StatsSummary | null;
+  activeBackendId?: number;
+  timeRange: TimeRange;
+  backendStatus: BackendStatus;
+  autoRefresh: boolean;
+}
+
+function TrafficAnalysisContent({
+  dimension,
+  onDimensionChange,
+  data,
+  ...statsProps
+}: TrafficAnalysisContentProps) {
+  const t = useTranslations("analysis");
   return (
-    <div className="space-y-6">
-      <div className="p-12 text-center text-muted-foreground border rounded-xl">
-        <p>{t("comingSoon")}</p>
-      </div>
-    </div>
+    <Tabs
+      value={dimension}
+      onValueChange={(value) => onDimensionChange(value as TrafficDimension)}
+      activationMode="manual"
+      className="gap-4"
+    >
+      <TabsList aria-label={t("dimensions")} className="glass max-w-full justify-start overflow-x-auto">
+        {trafficDimensions.map((item) => (
+          <TabsTrigger
+            key={item}
+            value={item}
+            className="relative flex-none aria-selected:after:absolute aria-selected:after:inset-x-2 aria-selected:after:bottom-0 aria-selected:after:border-b-2 aria-selected:after:border-current"
+          >
+            {t(item)}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      <TabsContent value="rules">
+        <RulesContent {...statsProps} />
+      </TabsContent>
+      <TabsContent value="proxies">
+        <ProxiesContent {...statsProps} data={data?.proxyStats} />
+      </TabsContent>
+      <TabsContent value="devices">
+        <DevicesContent {...statsProps} data={data?.deviceStats} />
+      </TabsContent>
+    </Tabs>
   );
-});
+}
 
 export function Content({
   activeTab,
+  trafficDimension,
+  onTrafficDimensionChange,
   data,
   countryData,
   error,
@@ -372,39 +346,18 @@ export function Content({
             autoRefresh={autoRefresh}
           />
         );
-      case "countries":
-        return <CountriesContent countryData={countryData} />;
-      case "proxies":
+      case "analysis":
         return (
-          <ProxiesContent
-            data={data?.proxyStats}
+          <TrafficAnalysisContent
+            dimension={trafficDimension}
+            onDimensionChange={onTrafficDimensionChange}
+            data={data}
             activeBackendId={activeBackendId}
             timeRange={timeRange}
             backendStatus={backendStatus}
             autoRefresh={autoRefresh}
           />
         );
-      case "rules":
-        return (
-          <RulesContent
-            activeBackendId={activeBackendId}
-            timeRange={timeRange}
-            backendStatus={backendStatus}
-            autoRefresh={autoRefresh}
-          />
-        );
-      case "devices":
-        return (
-          <DevicesContent
-            data={data?.deviceStats}
-            activeBackendId={activeBackendId}
-            timeRange={timeRange}
-            backendStatus={backendStatus}
-            autoRefresh={autoRefresh}
-          />
-        );
-      case "network":
-        return <NetworkContent />;
       case "health":
         return <HealthContent timeRange={timeRange} />;
       default:

@@ -5,7 +5,6 @@ import { Globe, ArrowRight, BarChart3, Link2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { cn, formatBytes, formatNumber } from "@/lib/utils";
-import { useResponsiveItemCount } from "@/lib/hooks/use-responsive-item-count";
 import type { DomainStats } from "@neko-master/shared";
 
 interface TopDomainsSimpleProps {
@@ -29,7 +28,7 @@ export const TopDomainsSimple = React.memo(function TopDomainsSimple({
 }: TopDomainsSimpleProps) {
   const t = useTranslations("topDomains");
   const faviconDisabled = true;
-  const itemCount = useResponsiveItemCount();
+  const itemCount = 5;
   const sortedDomains = useMemo(() => {
     if (!domains?.length) return [];
     

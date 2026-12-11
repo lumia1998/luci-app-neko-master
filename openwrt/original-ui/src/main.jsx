@@ -47,7 +47,7 @@ function savePref(name, value) {
   try { localStorage.setItem(name, value); } catch {}
 }
 
-function Dashboard({ tab, snapshot, range, preset, refresh, onNavigate, locale }) {
+function Dashboard({ tab, trafficDimension, onTrafficDimensionChange, snapshot, range, preset, refresh, onNavigate, locale }) {
   const t = useTranslations('router');
   const details = useQuery({
     queryKey: ['router-details', range],
@@ -69,7 +69,8 @@ function Dashboard({ tab, snapshot, range, preset, refresh, onNavigate, locale }
     {details.isError && <p className="mb-3 text-sm text-destructive" role="status">
       {t('detailUnavailable')}
     </p>}
-    <Content activeTab={tab} data={details.data || tab === 'overview' ? summary : null}
+    <Content activeTab={tab} trafficDimension={trafficDimension} onTrafficDimensionChange={onTrafficDimensionChange}
+      data={details.data || tab === 'overview' ? summary : null}
       countryData={summary.countryStats} error={null} timeRange={range} timePreset={preset}
       autoRefresh={refresh} activeBackendId={1} backendStatus={snapshot?.status === 'ready' ? 'healthy' : 'unhealthy'}
       liveRate={{ download: snapshot.rate?.down ?? null, upload: snapshot.rate?.up ?? null }}
@@ -84,6 +85,7 @@ function App() {
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState(false);
   const [tab, setTab] = useState('overview');
+  const [trafficDimension, setTrafficDimension] = useState('rules');
   const [period, setPeriod] = useState({ preset: '24h', custom: null });
   const end = Math.floor((data?.updated ? data.updated * 1000 : Date.now()) / minuteMs) * minuteMs;
   const retentionDays = data?.retentionDays || 1;
@@ -153,7 +155,8 @@ function App() {
     }, 5000);
     return () => { clearInterval(id); stop.abort(); };
   }, [load, mode, refresh]);
-  const navigate = (next) => {
+  const navigate = (next, dimension) => {
+    if (dimension) setTrafficDimension(dimension);
     setTab(next);
     window.scrollTo(0, 0);
   };
@@ -188,7 +191,8 @@ function App() {
           locale={locale} onLanguage={() => { const next = translated ? 'en' : 'zh'; setLocale(next); savePref('neko-language', next); }} onLogout={logout} />
         <div className="p-4 lg:p-6 pb-24 lg:pb-6 max-w-7xl mx-auto">
           {loadError && <p className="mb-4 text-sm text-destructive" role="status">{translated ? '暂时无法刷新数据。' : 'Live data is temporarily unavailable.'}</p>}
-          <Dashboard tab={tab} snapshot={data} range={range} preset={period.preset} refresh={refresh} onNavigate={navigate} locale={locale} />
+          <Dashboard tab={tab} trafficDimension={trafficDimension} onTrafficDimensionChange={setTrafficDimension}
+            snapshot={data} range={range} preset={period.preset} refresh={refresh} onNavigate={navigate} locale={locale} />
         </div>
       </main>
     </div>

@@ -4,9 +4,9 @@
     "description": "现代网关流量分析工具"
   },
   "nav": {
+    "analysis": "流量分析",
     "overview": "概览",
-    "domains": "域名",
-    "countries": "地区",
+    "domains": "域名 / IP",
     "devices": "设备",
     "proxies": "代理",
     "rules": "规则",
@@ -14,6 +14,13 @@
     "health": "健康",
     "settings": "设置",
     "showcaseMode": "演示模式"
+  },
+  "analysis": {
+    "dimensions": "分析维度",
+    "rules": "按规则",
+    "proxies": "按代理",
+    "devices": "按设备",
+    "details": "流量明细"
   },
   "header": {
     "title": "Neko Master",
